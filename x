@@ -1,0 +1,1 @@
+services:   - type: web     plan: free     runtime: image     name: n8n-service     image:       url: docker.io/n8nio/n8n:latest
