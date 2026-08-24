@@ -13,6 +13,7 @@
     "chat": "tsx src/cli.ts chat",
     "init": "tsx src/cli.ts init",
     "audit": "tsx src/cli.ts audit",
+    "dashboard:data": "tsx scripts/generate-dashboard-data.ts vault",
     "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {

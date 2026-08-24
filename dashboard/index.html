@@ -1,0 +1,498 @@
+<title>JARVIS Console</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Deliberately single-theme: a system HUD console reads as a physical
+     instrument, not a document that should flip to a light background.
+     Every color below is painted explicitly so the page holds regardless
+     of host theme. */
+  :root{
+    --void:#03060d;
+    --void-2:#060c1a;
+    --panel:#0a1730;
+    --panel-2:#0f2140;
+    --line:#173463;
+    --line-dim:#0f2547;
+    --cyan:#0f9fd4;
+    --cyan-soft:#8fe6ff;
+    --cyan-dim:#2c7fa8;
+    --ice:#eaf6ff;
+    --ice-muted:#7f9dc2;
+    --ice-faint:#4a6284;
+    --good:#0fa374;
+    --warn:#a8830f;
+    --crit:#d92663;
+    --font-display:'Orbitron', 'Arial Narrow', sans-serif;
+    --font-mono:'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  }
+
+  *{box-sizing:border-box;}
+  html{background:var(--void);}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse 900px 600px at 50% -10%, rgba(77,216,255,0.10), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 100%, rgba(77,216,255,0.06), transparent 55%),
+      var(--void);
+    color:var(--ice);
+    font-family:var(--font-mono);
+    min-height:100vh;
+    position:relative;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    background-image:
+      linear-gradient(rgba(77,216,255,0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(77,216,255,0.055) 1px, transparent 1px);
+    background-size:42px 42px;
+    mask-image:radial-gradient(ellipse 80% 70% at 50% 30%, black 20%, transparent 75%);
+    pointer-events:none;
+    z-index:0;
+  }
+
+  h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;}
+
+  a{color:var(--cyan-soft);}
+
+  .shell{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:28px 24px 60px;}
+
+  /* ---------- header ---------- */
+  .topbar{
+    display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;
+    padding-bottom:18px;margin-bottom:26px;border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:14px;}
+  .brand-mark{
+    width:38px;height:38px;border-radius:50%;
+    border:2px solid var(--cyan);
+    display:grid;place-items:center;
+    box-shadow:0 0 16px rgba(77,216,255,0.55), inset 0 0 10px rgba(77,216,255,0.35);
+    position:relative;
+  }
+  .brand-mark::after{
+    content:"";width:8px;height:8px;border-radius:50%;background:var(--cyan);
+    box-shadow:0 0 8px var(--cyan);
+  }
+  .brand-text h1{font-size:22px;letter-spacing:0.14em;color:var(--ice);}
+  .brand-text p{margin:2px 0 0;font-size:11px;letter-spacing:0.12em;color:var(--ice-muted);text-transform:uppercase;}
+
+  .topbar-right{display:flex;align-items:center;gap:22px;flex-wrap:wrap;}
+  .clock{font-family:var(--font-display);font-size:20px;letter-spacing:0.06em;color:var(--cyan-soft);}
+  .clock-date{font-size:10px;color:var(--ice-muted);letter-spacing:0.1em;text-transform:uppercase;margin-top:2px;text-align:right;}
+
+  .status-pill{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:7px 14px;border:1px solid var(--good);border-radius:999px;
+    background:rgba(53,224,161,0.08);color:var(--good);
+    font-size:11px;letter-spacing:0.14em;text-transform:uppercase;
+  }
+  .status-dot{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 8px var(--good);}
+  @media (prefers-reduced-motion: no-preference){
+    .status-dot{animation:pulse 2.2s ease-in-out infinite;}
+  }
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:minmax(300px,440px) 1fr;gap:24px;align-items:start;}
+  @media (max-width:880px){.grid{grid-template-columns:1fr;}}
+
+  /* ---------- HUD radar hero ---------- */
+  .hud{
+    position:relative;
+    aspect-ratio:1/1;
+    border:1px solid var(--line);
+    border-radius:16px;
+    background:radial-gradient(circle at 50% 50%, rgba(15,33,64,0.9), rgba(6,12,26,0.95) 70%);
+    display:grid;place-items:center;
+    overflow:hidden;
+  }
+  .hud-corner{position:absolute;width:22px;height:22px;border:2px solid var(--cyan-dim);opacity:0.8;}
+  .hud-corner.tl{top:10px;left:10px;border-right:none;border-bottom:none;}
+  .hud-corner.tr{top:10px;right:10px;border-left:none;border-bottom:none;}
+  .hud-corner.bl{bottom:10px;left:10px;border-right:none;border-top:none;}
+  .hud-corner.br{bottom:10px;right:10px;border-left:none;border-top:none;}
+
+  .hud-svg{width:88%;height:88%;}
+  .ring-outer{fill:none;stroke:var(--cyan-dim);stroke-width:1;opacity:0.65;}
+  .ring-dash{fill:none;stroke:var(--cyan-soft);stroke-width:1;stroke-dasharray:6 8;opacity:0.55;}
+  .ring-arc{fill:none;stroke:var(--cyan);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(77,216,255,0.8));}
+  .tick{stroke:var(--cyan-dim);stroke-width:1;}
+  .globe-line{fill:none;stroke:var(--cyan);stroke-width:1;opacity:0.85;}
+  .globe-fill{fill:url(#globeGlow);}
+  @media (prefers-reduced-motion: no-preference){
+    .spin-slow{animation:spin 60s linear infinite;transform-origin:100px 100px;}
+    .spin-slow-rev{animation:spin-rev 46s linear infinite;transform-origin:100px 100px;}
+    .globe-rotate{animation:spin 22s linear infinite;transform-origin:100px 100px;}
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes spin-rev{to{transform:rotate(-360deg);}}
+
+  .hud-readout{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    pointer-events:none;text-align:center;
+  }
+  .hud-readout .value{font-family:var(--font-display);font-size:56px;font-weight:700;color:var(--ice);
+    text-shadow:0 0 22px rgba(77,216,255,0.5);}
+  .hud-readout .label{font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:var(--cyan-soft);margin-top:6px;}
+  .hud-readout .sub{font-size:10px;letter-spacing:0.1em;color:var(--ice-faint);margin-top:14px;max-width:220px;}
+
+  .vault-path{
+    margin-top:14px;font-size:11px;color:var(--ice-muted);text-align:center;word-break:break-all;
+    border:1px solid var(--line-dim);border-radius:8px;padding:8px 12px;background:rgba(15,33,64,0.4);
+  }
+  .vault-path strong{color:var(--cyan-soft);font-weight:500;}
+
+  /* ---------- panels ---------- */
+  .panels{display:flex;flex-direction:column;gap:18px;}
+  .panel-row{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+  @media (max-width:620px){.panel-row{grid-template-columns:1fr;}}
+
+  .panel{
+    position:relative;
+    background:linear-gradient(180deg, var(--panel), var(--panel-2) 140%);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:18px 20px;
+  }
+  .panel::before,.panel::after{
+    content:"";position:absolute;width:14px;height:14px;border:1px solid var(--cyan-dim);opacity:0.9;
+  }
+  .panel::before{top:-1px;left:-1px;border-right:none;border-bottom:none;}
+  .panel::after{bottom:-1px;right:-1px;border-left:none;border-top:none;}
+
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;}
+  .panel-title{font-family:var(--font-display);font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:var(--ice);}
+  .panel-meta{font-size:10px;color:var(--ice-faint);letter-spacing:0.06em;}
+
+  /* domain bars */
+  .bar-row{display:grid;grid-template-columns:118px 1fr 28px;align-items:center;gap:10px;margin-bottom:9px;font-size:11px;}
+  .bar-row:last-child{margin-bottom:0;}
+  .bar-label{color:var(--ice-muted);letter-spacing:0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bar-track{height:7px;border-radius:3px;background:var(--line-dim);overflow:hidden;position:relative;}
+  .bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg, var(--cyan-dim), var(--cyan));box-shadow:0 0 8px rgba(77,216,255,0.5);}
+  .bar-count{text-align:right;color:var(--ice);}
+
+  /* importance ramp */
+  .imp-list{display:flex;flex-direction:column;gap:8px;}
+  .imp-row{display:grid;grid-template-columns:16px 1fr 24px;align-items:center;gap:10px;font-size:11px;}
+  .imp-swatch{width:11px;height:11px;border-radius:3px;}
+  .imp-track{height:6px;border-radius:3px;background:var(--line-dim);overflow:hidden;}
+  .imp-fill{height:100%;border-radius:3px;}
+  .imp-name{color:var(--ice-muted);letter-spacing:0.03em;}
+  .imp-count{text-align:right;color:var(--ice);}
+
+  /* health gauge */
+  .gauge-wrap{display:flex;align-items:center;gap:18px;}
+  .gauge-value{font-family:var(--font-display);font-size:34px;color:var(--good);text-shadow:0 0 14px rgba(53,224,161,0.5);}
+  .gauge-status{font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--good);margin-top:2px;}
+  .gauge-list{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:10.5px;color:var(--ice-muted);}
+  .gauge-list li{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line-dim);padding-bottom:4px;}
+  .gauge-list b{color:var(--ice);font-weight:500;}
+
+  /* activity feed */
+  .feed{display:flex;flex-direction:column;gap:10px;max-height:220px;overflow-y:auto;}
+  .feed::-webkit-scrollbar{width:6px;}
+  .feed::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px;}
+  .feed-item{display:flex;gap:10px;font-size:11px;}
+  .feed-dot{width:6px;height:6px;border-radius:50%;background:var(--cyan);margin-top:5px;flex:none;box-shadow:0 0 6px var(--cyan);}
+  .feed-body{color:var(--ice-muted);line-height:1.5;}
+  .feed-body b{color:var(--ice);font-weight:500;}
+  .feed-time{display:block;color:var(--ice-faint);font-size:9.5px;letter-spacing:0.04em;margin-top:1px;}
+
+  .empty-state{
+    display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+    color:var(--ice-faint);font-size:11px;line-height:1.6;padding:6px 0 2px;
+  }
+  .empty-state code{color:var(--cyan-soft);background:rgba(77,216,255,0.08);padding:1px 5px;border-radius:3px;font-size:10.5px;}
+
+  footer{margin-top:30px;text-align:center;font-size:10px;color:var(--ice-faint);letter-spacing:0.06em;}
+  footer code{color:var(--ice-muted);}
+</style>
+
+<div class="shell">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <div class="brand-text">
+        <h1>JARVIS</h1>
+        <p>Memory Console</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="status-pill"><span class="status-dot"></span>Online</span>
+      <div>
+        <div class="clock num" id="clock">00:00:00</div>
+        <div class="clock-date" id="clockDate">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- HUD hero -->
+    <div>
+      <div class="hud">
+        <span class="hud-corner tl"></span><span class="hud-corner tr"></span>
+        <span class="hud-corner bl"></span><span class="hud-corner br"></span>
+
+        <svg class="hud-svg" viewBox="0 0 200 200">
+          <defs>
+            <radialGradient id="globeGlow" cx="50%" cy="45%" r="60%">
+              <stop offset="0%" stop-color="#0f9fd4" stop-opacity="0.55"/>
+              <stop offset="70%" stop-color="#1c5f80" stop-opacity="0.18"/>
+              <stop offset="100%" stop-color="#1c5f80" stop-opacity="0"/>
+            </radialGradient>
+            <clipPath id="globeClip"><circle cx="100" cy="100" r="46"/></clipPath>
+          </defs>
+
+          <g class="spin-slow-rev"><circle class="ring-dash" cx="100" cy="100" r="96"/></g>
+          <circle class="ring-outer" cx="100" cy="100" r="80"/>
+          <circle class="ring-outer" cx="100" cy="100" r="62"/>
+          <g class="spin-slow">
+            <path class="ring-arc" d="M 100 8 A 92 92 0 0 1 176 48" />
+            <path class="ring-arc" d="M 100 192 A 92 92 0 0 1 24 152" />
+          </g>
+
+          <!-- radial ticks -->
+          <g class="tick">
+            <line x1="100" y1="4" x2="100" y2="14"/>
+            <line x1="100" y1="186" x2="100" y2="196"/>
+            <line x1="4" y1="100" x2="14" y2="100"/>
+            <line x1="186" y1="100" x2="196" y2="100"/>
+          </g>
+
+          <!-- wireframe globe -->
+          <circle cx="100" cy="100" r="46" class="globe-fill"/>
+          <g class="globe-rotate" clip-path="url(#globeClip)">
+            <circle class="globe-line" cx="100" cy="100" r="46"/>
+            <ellipse class="globe-line" cx="100" cy="100" rx="46" ry="14"/>
+            <ellipse class="globe-line" cx="100" cy="100" rx="46" ry="30"/>
+            <ellipse class="globe-line" cx="100" cy="100" rx="14" ry="46"/>
+            <ellipse class="globe-line" cx="100" cy="100" rx="30" ry="46"/>
+            <line class="globe-line" x1="54" y1="100" x2="146" y2="100"/>
+            <line class="globe-line" x1="100" y1="54" x2="100" y2="146"/>
+          </g>
+          <circle cx="100" cy="100" r="46" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.9"/>
+        </svg>
+
+        <div class="hud-readout">
+          <div class="value num" id="heroCount">0</div>
+          <div class="label">Memories Stored</div>
+          <div class="sub" id="heroSub">Vault initialized. Awaiting first memories.</div>
+        </div>
+      </div>
+
+      <div class="vault-path">Vault: <strong id="vaultPath">./vault</strong></div>
+    </div>
+
+    <!-- panels -->
+    <div class="panels">
+      <div class="panel-row">
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">Memory by Domain</span><span class="panel-meta" id="domainMeta"></span></div>
+          <div id="domainBars"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">Vault Health</span><span class="panel-meta">audit</span></div>
+          <div class="gauge-wrap">
+            <svg width="72" height="72" viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="30" fill="none" stroke="var(--line-dim)" stroke-width="7"/>
+              <circle id="gaugeArc" cx="36" cy="36" r="30" fill="none" stroke="var(--good)" stroke-width="7"
+                stroke-linecap="round" transform="rotate(-90 36 36)"
+                style="filter:drop-shadow(0 0 5px rgba(53,224,161,0.6));"/>
+            </svg>
+            <div>
+              <div class="gauge-value num" id="gaugeValue">100%</div>
+              <div class="gauge-status" id="gaugeStatus">Nominal</div>
+            </div>
+          </div>
+          <ul class="gauge-list" id="auditList"></ul>
+        </div>
+      </div>
+
+      <div class="panel-row">
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">Signal Priority</span><span class="panel-meta">by importance</span></div>
+          <div class="imp-list" id="impList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><span class="panel-title">Recent Activity</span><span class="panel-meta">log</span></div>
+          <div class="feed" id="feed"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Snapshot generated <span id="genTime">—</span> from <code>src/vault/</code> ·
+    regenerate with <code>npx tsx scripts/generate-dashboard-data.ts vault</code>
+  </footer>
+</div>
+
+<script id="jarvis-data" type="application/json">
+{
+  "generatedAt": "2026-08-24T20:41:00.826Z",
+  "vaultPath": "/home/user/n8n/vault",
+  "totalNotes": 1,
+  "totalFolders": 25,
+  "emptyFolders": 22,
+  "byCategory": [
+    { "folder": "00 - JARVIS", "count": 0 },
+    { "folder": "01 - Me", "count": 1 },
+    { "folder": "02 - Projects", "count": 0 },
+    { "folder": "03 - Business", "count": 0 },
+    { "folder": "04 - Knowledge", "count": 0 },
+    { "folder": "05 - Research", "count": 0 },
+    { "folder": "06 - Ideas", "count": 0 },
+    { "folder": "07 - Tasks", "count": 0 },
+    { "folder": "08 - Plans", "count": 0 },
+    { "folder": "09 - Conversations", "count": 0 },
+    { "folder": "10 - Archive", "count": 0 }
+  ],
+  "byImportance": [
+    { "importance": "CRITICAL", "count": 1 },
+    { "importance": "IMPORTANT", "count": 0 },
+    { "importance": "NORMAL", "count": 0 },
+    { "importance": "TEMPORARY", "count": 0 },
+    { "importance": "CONVERSATIONAL", "count": 0 }
+  ],
+  "recentLogs": [],
+  "audit": {
+    "duplicates": 0,
+    "brokenLinks": 0,
+    "orphanedNotes": 1,
+    "missingMetadata": 0,
+    "outdated": 0
+  },
+  "healthScore": 100,
+  "notes": [
+    {
+      "title": "About Me",
+      "category": "Personal",
+      "type": "Profile",
+      "importance": "CRITICAL",
+      "status": "user-provided",
+      "folder": "01 - Me",
+      "updated": "2026-08-24T20:29:55.493Z"
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  var data = JSON.parse(document.getElementById('jarvis-data').textContent);
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // clock
+  function pad(n){return String(n).padStart(2,'0');}
+  function tick(){
+    var d = new Date();
+    document.getElementById('clock').textContent = pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+    document.getElementById('clockDate').textContent = d.toLocaleDateString(undefined,{weekday:'short',year:'numeric',month:'short',day:'numeric'});
+  }
+  tick(); setInterval(tick, 1000);
+
+  document.getElementById('vaultPath').textContent = data.vaultPath;
+  document.getElementById('genTime').textContent = new Date(data.generatedAt).toLocaleString();
+
+  // hero count-up
+  var heroEl = document.getElementById('heroCount');
+  var target = data.totalNotes;
+  if (reduceMotion || target <= 3) {
+    heroEl.textContent = target;
+  } else {
+    var start = null, dur = 900;
+    function step(ts){
+      if(!start) start = ts;
+      var p = Math.min(1, (ts-start)/dur);
+      heroEl.textContent = Math.round(p*target);
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+  document.getElementById('heroSub').textContent = target === 0
+    ? 'Vault initialized. Awaiting first memories.'
+    : (target === 1 ? '1 note across ' + data.totalFolders + ' folders.' : target + ' notes across ' + data.totalFolders + ' folders.');
+
+  // domain bars
+  var maxCount = Math.max.apply(null, data.byCategory.map(function(c){return c.count;}).concat([1]));
+  var barsEl = document.getElementById('domainBars');
+  data.byCategory.forEach(function(c){
+    var row = document.createElement('div');
+    row.className = 'bar-row';
+    var pct = Math.round((c.count/maxCount)*100);
+    row.innerHTML =
+      '<span class="bar-label" title="'+c.folder+'">'+c.folder.replace(/^\d\d - /,'')+'</span>'+
+      '<span class="bar-track"><span class="bar-fill" style="width:'+(c.count>0?Math.max(pct,6):0)+'%"></span></span>'+
+      '<span class="bar-count num">'+c.count+'</span>';
+    barsEl.appendChild(row);
+  });
+  document.getElementById('domainMeta').textContent = data.totalNotes + ' total';
+
+  // importance ramp (sequential cyan, bright -> dim by priority)
+  var rampColors = ['#3fc6f5','#0f9fd4','#0d84b3','#0d6a92','#11526f'];
+  var impMax = Math.max.apply(null, data.byImportance.map(function(i){return i.count;}).concat([1]));
+  var impEl = document.getElementById('impList');
+  data.byImportance.forEach(function(i, idx){
+    var row = document.createElement('div');
+    row.className = 'imp-row';
+    var pct = Math.round((i.count/impMax)*100);
+    row.innerHTML =
+      '<span class="imp-swatch" style="background:'+rampColors[idx]+'"></span>'+
+      '<span><span class="imp-name">'+i.importance+'</span>'+
+      '<span class="imp-track"><span class="imp-fill" style="width:'+(i.count>0?Math.max(pct,6):0)+'%;background:'+rampColors[idx]+'"></span></span></span>'+
+      '<span class="imp-count num">'+i.count+'</span>';
+    impEl.appendChild(row);
+  });
+
+  // health gauge
+  var issues = data.audit.duplicates + data.audit.brokenLinks + data.audit.missingMetadata + data.audit.outdated;
+  var score = data.healthScore;
+  var r = 30, circumference = 2*Math.PI*r;
+  var arc = document.getElementById('gaugeArc');
+  arc.setAttribute('stroke-dasharray', circumference);
+  arc.setAttribute('stroke-dashoffset', circumference * (1 - score/100));
+  var statusColor = score >= 90 ? 'var(--good)' : score >= 70 ? 'var(--warn)' : 'var(--crit)';
+  var statusLabel = score >= 90 ? 'Nominal' : score >= 70 ? 'Attention' : 'Critical';
+  arc.style.stroke = statusColor;
+  document.getElementById('gaugeValue').textContent = score + '%';
+  document.getElementById('gaugeValue').style.color = statusColor;
+  document.getElementById('gaugeStatus').textContent = statusLabel;
+  document.getElementById('gaugeStatus').style.color = statusColor;
+
+  var auditListEl = document.getElementById('auditList');
+  [
+    ['Duplicates', data.audit.duplicates],
+    ['Broken links', data.audit.brokenLinks],
+    ['Orphaned notes', data.audit.orphanedNotes],
+    ['Missing metadata', data.audit.missingMetadata],
+    ['Outdated', data.audit.outdated],
+    ['Empty folders', data.emptyFolders],
+  ].forEach(function(pair){
+    var li = document.createElement('li');
+    li.innerHTML = '<span>'+pair[0]+'</span><b class="num">'+pair[1]+'</b>';
+    auditListEl.appendChild(li);
+  });
+
+  // activity feed
+  var feedEl = document.getElementById('feed');
+  if (data.recentLogs.length === 0) {
+    feedEl.innerHTML = '<div class="empty-state">No operations logged yet.<br>Run <code>jarvis remember "..."</code> to begin.</div>';
+  } else {
+    data.recentLogs.forEach(function(entry){
+      var item = document.createElement('div');
+      item.className = 'feed-item';
+      var d = new Date(entry.date);
+      var when = isNaN(d.getTime()) ? entry.date : d.toLocaleString();
+      item.innerHTML =
+        '<span class="feed-dot"></span>'+
+        '<span class="feed-body"><b>'+entry.action+'</b> — '+entry.details+'<span class="feed-time">'+when+'</span></span>';
+      feedEl.appendChild(item);
+    });
+  }
+})();
+</script>

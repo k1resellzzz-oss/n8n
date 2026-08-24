@@ -21,6 +21,12 @@ kept connected through `[[wikilinks]]`.
   deterministic fallback used by the non-chat CLI commands.
 - **`src/cli.ts`** — a small CLI for both direct vault operations and
   starting a chat session.
+- **`dashboard/index.html`** — a self-contained HUD status console (see
+  screenshot/description in the published artifact) showing memory counts by
+  domain, priority mix, vault health, and recent activity. It's a static
+  snapshot, not a live view — regenerate it with `npm run dashboard:data`
+  (writes `scripts/generate-dashboard-data.ts`'s output) and paste the JSON
+  into the `#jarvis-data` `<script>` tag in `dashboard/index.html`.
 
 ## Setup
 
