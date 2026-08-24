@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk to JARVIS</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --void:#03060d; --panel:#0a1730; --panel-2:#0f2140;
+    --line:#173463; --line-dim:#0f2547;
+    --cyan:#0f9fd4; --cyan-soft:#8fe6ff; --cyan-dim:#2c7fa8;
+    --ice:#eaf6ff; --ice-muted:#7f9dc2; --ice-faint:#4a6284;
+    --good:#0fa374; --warn:#a8830f; --crit:#d92663;
+    --font-display:'Orbitron','Arial Narrow',sans-serif;
+    --font-mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;background:
+      radial-gradient(ellipse 900px 600px at 50% -10%, rgba(15,159,212,0.14), transparent 60%),
+      var(--void);
+    color:var(--ice);font-family:var(--font-mono);
+    display:flex;flex-direction:column;align-items:center;
+  }
+  h1,h2{font-family:var(--font-display);margin:0;}
+  .shell{width:100%;max-width:720px;padding:24px;display:flex;flex-direction:column;min-height:100%;}
+
+  header{display:flex;align-items:center;justify-content:space-between;padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{width:30px;height:30px;border-radius:50%;border:2px solid var(--cyan);box-shadow:0 0 12px rgba(15,159,212,0.6);}
+  .brand h1{font-size:18px;letter-spacing:0.12em;}
+  #statusLine{font-size:10.5px;color:var(--ice-muted);letter-spacing:0.06em;text-transform:uppercase;}
+
+  .banner{display:none;background:rgba(217,38,99,0.12);border:1px solid var(--crit);color:#ffb9cf;
+    font-size:12px;padding:10px 14px;border-radius:6px;margin-bottom:16px;line-height:1.5;}
+  .banner code{color:#fff;}
+  .banner.show{display:block;}
+
+  .stage{display:flex;flex-direction:column;align-items:center;padding:18px 0 26px;}
+  .orb{
+    position:relative;width:150px;height:150px;border-radius:50%;
+    border:2px solid var(--cyan-dim);
+    background:radial-gradient(circle at 50% 45%, rgba(15,159,212,0.35), rgba(10,23,48,0.9) 72%);
+    display:grid;place-items:center;cursor:pointer;user-select:none;
+    box-shadow:0 0 0 rgba(15,159,212,0);
+    transition:box-shadow .25s ease, border-color .25s ease;
+  }
+  .orb:hover{border-color:var(--cyan);}
+  .orb.listening{border-color:var(--cyan-soft);box-shadow:0 0 30px rgba(143,230,255,0.55);}
+  .orb.thinking{border-color:var(--warn);box-shadow:0 0 24px rgba(168,131,15,0.45);}
+  .orb.speaking{border-color:var(--good);box-shadow:0 0 28px rgba(15,163,116,0.5);}
+  @media (prefers-reduced-motion: no-preference){
+    .orb.listening .ring, .orb.speaking .ring{animation:pulse 1.4s ease-in-out infinite;}
+  }
+  @keyframes pulse{0%,100%{transform:scale(1);opacity:.9;}50%{transform:scale(1.12);opacity:.4;}}
+  .orb .ring{position:absolute;inset:14px;border-radius:50%;border:1px solid var(--cyan);opacity:.6;}
+  .orb .glyph{font-family:var(--font-display);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan-soft);}
+
+  .state-label{margin-top:14px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--ice-muted);}
+
+  .transcript{flex:1;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding:4px 2px 16px;}
+  .bubble{max-width:82%;padding:10px 14px;border-radius:4px;font-size:13px;line-height:1.55;position:relative;}
+  .bubble.you{align-self:flex-end;background:var(--panel-2);border:1px solid var(--line);color:var(--ice);}
+  .bubble.jarvis{align-self:flex-start;background:linear-gradient(180deg,var(--panel),var(--panel-2));
+    border:1px solid var(--cyan-dim);color:var(--ice);}
+  .bubble .who{display:block;font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ice-faint);margin-bottom:4px;}
+
+  .composer{display:flex;gap:10px;padding-top:12px;border-top:1px solid var(--line);}
+  #textInput{
+    flex:1;background:var(--panel);border:1px solid var(--line);border-radius:6px;
+    color:var(--ice);font-family:var(--font-mono);font-size:13px;padding:11px 12px;outline:none;
+  }
+  #textInput:focus{border-color:var(--cyan);}
+  #sendBtn{
+    background:var(--cyan);color:#03131c;border:none;border-radius:6px;padding:0 18px;
+    font-family:var(--font-display);font-size:12px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;
+  }
+  #sendBtn:disabled{opacity:.4;cursor:not-allowed;}
+  #sendBtn:not(:disabled):hover{background:var(--cyan-soft);}
+
+  .hint{font-size:10px;color:var(--ice-faint);text-align:center;margin-top:10px;letter-spacing:.03em;}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <h1>JARVIS</h1>
+    </div>
+    <div id="statusLine">connecting…</div>
+  </header>
+
+  <div id="banner" class="banner"></div>
+
+  <div class="stage">
+    <div id="orb" class="orb" role="button" tabindex="0" aria-label="Hold to talk">
+      <div class="ring"></div>
+      <span class="glyph" id="orbGlyph">Talk</span>
+    </div>
+    <div class="state-label" id="stateLabel">Press the orb, or type below</div>
+  </div>
+
+  <div class="transcript" id="transcript"></div>
+
+  <div class="composer">
+    <input id="textInput" type="text" placeholder="Say something to JARVIS…" autocomplete="off">
+    <button id="sendBtn">Send</button>
+  </div>
+  <div class="hint" id="hint"></div>
+</div>
+
+<script>
+(function(){
+  var VOICE_ENABLED = __VOICE_ENABLED__;
+  var transcriptEl = document.getElementById('transcript');
+  var orb = document.getElementById('orb');
+  var orbGlyph = document.getElementById('orbGlyph');
+  var stateLabel = document.getElementById('stateLabel');
+  var statusLine = document.getElementById('statusLine');
+  var banner = document.getElementById('banner');
+  var textInput = document.getElementById('textInput');
+  var sendBtn = document.getElementById('sendBtn');
+  var hint = document.getElementById('hint');
+
+  var chatReady = false;
+  var busy = false;
+
+  function setOrbState(state){
+    orb.classList.remove('listening','thinking','speaking');
+    if (state) orb.classList.add(state);
+    orbGlyph.textContent = state === 'listening' ? 'Listening' : state === 'thinking' ? 'Thinking'
+      : state === 'speaking' ? 'Speaking' : 'Talk';
+    stateLabel.textContent = state === 'listening' ? 'Listening… speak now'
+      : state === 'thinking' ? 'JARVIS is thinking…'
+      : state === 'speaking' ? 'JARVIS is speaking…'
+      : 'Press the orb, or type below';
+  }
+
+  function addBubble(who, text){
+    var b = document.createElement('div');
+    b.className = 'bubble ' + (who === 'you' ? 'you' : 'jarvis');
+    var label = document.createElement('span');
+    label.className = 'who';
+    label.textContent = who === 'you' ? 'You' : 'JARVIS';
+    b.appendChild(label);
+    b.appendChild(document.createTextNode(text));
+    transcriptEl.appendChild(b);
+    transcriptEl.scrollTop = transcriptEl.scrollHeight;
+  }
+
+  function showBanner(msg){
+    banner.textContent = msg;
+    banner.classList.add('show');
+  }
+
+  fetch('/api/status').then(function(r){ return r.json(); }).then(function(s){
+    chatReady = !!s.ready;
+    statusLine.textContent = (chatReady ? 'online' : 'no api key') + ' · ' + (s.model || '');
+    if (!chatReady) {
+      showBanner('ANTHROPIC_API_KEY is not set on this server, so JARVIS can\'t think yet. ' +
+        'Add it to .env and restart `jarvis serve`.');
+      sendBtn.disabled = true;
+    }
+    if (!s.voiceEnabled) {
+      hint.textContent = 'Using your browser\'s built-in voice (set ELEVENLABS_API_KEY on the server for a nicer one).';
+    } else {
+      hint.textContent = 'Voice replies via ElevenLabs.';
+    }
+  }).catch(function(){
+    statusLine.textContent = 'offline';
+    showBanner('Could not reach the JARVIS server. Is `jarvis serve` still running?');
+    sendBtn.disabled = true;
+  });
+
+  function speakBrowser(text){
+    if (!('speechSynthesis' in window)) return;
+    var utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 1.0;
+    utter.onstart = function(){ setOrbState('speaking'); };
+    utter.onend = function(){ setOrbState(null); };
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  }
+
+  function speakServer(text){
+    setOrbState('speaking');
+    fetch('/api/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text }),
+    }).then(function(r){
+      if (!r.ok) throw new Error('tts failed');
+      return r.blob();
+    }).then(function(blob){
+      var url = URL.createObjectURL(blob);
+      var audio = new Audio(url);
+      audio.onended = function(){ setOrbState(null); URL.revokeObjectURL(url); };
+      audio.onerror = function(){ setOrbState(null); };
+      audio.play();
+    }).catch(function(){
+      setOrbState(null);
+      speakBrowser(text); // fall back to the browser voice if the server call fails
+    });
+  }
+
+  function speak(text){
+    if (VOICE_ENABLED) speakServer(text); else speakBrowser(text);
+  }
+
+  function sendMessage(text){
+    text = (text || '').trim();
+    if (!text || busy || !chatReady) return;
+    busy = true;
+    sendBtn.disabled = true;
+    addBubble('you', text);
+    textInput.value = '';
+    setOrbState('thinking');
+
+    fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text }),
+    }).then(function(r){ return r.json().then(function(data){ return { ok: r.ok, data: data }; }); })
+      .then(function(res){
+        busy = false;
+        sendBtn.disabled = false;
+        if (!res.ok) {
+          addBubble('jarvis', 'Error: ' + (res.data.error || 'something went wrong.'));
+          setOrbState(null);
+          return;
+        }
+        addBubble('jarvis', res.data.reply);
+        speak(res.data.reply);
+      })
+      .catch(function(){
+        busy = false;
+        sendBtn.disabled = false;
+        setOrbState(null);
+        addBubble('jarvis', 'Error: lost connection to the server.');
+      });
+  }
+
+  sendBtn.addEventListener('click', function(){ sendMessage(textInput.value); });
+  textInput.addEventListener('keydown', function(e){
+    if (e.key === 'Enter') sendMessage(textInput.value);
+  });
+
+  // Voice input via the Web Speech API (Chrome/Edge). Falls back to
+  // text-only silently when unsupported (e.g. Firefox, Safari).
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    var recog = new SR();
+    recog.continuous = false;
+    recog.interimResults = false;
+    recog.lang = 'en-US';
+    var listening = false;
+
+    recog.onresult = function(e){
+      var text = e.results[0][0].transcript;
+      sendMessage(text);
+    };
+    recog.onend = function(){
+      listening = false;
+      if (!orb.classList.contains('thinking') && !orb.classList.contains('speaking')) setOrbState(null);
+    };
+    recog.onerror = function(){
+      listening = false;
+      setOrbState(null);
+    };
+
+    function toggleListen(){
+      if (!chatReady) return;
+      if (listening) { recog.stop(); return; }
+      try {
+        recog.start();
+        listening = true;
+        setOrbState('listening');
+      } catch (err) { /* already started */ }
+    }
+
+    orb.addEventListener('click', toggleListen);
+    orb.addEventListener('keydown', function(e){
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleListen(); }
+    });
+  } else {
+    orb.style.cursor = 'default';
+    orb.addEventListener('click', function(){ textInput.focus(); });
+    orbGlyph.textContent = 'Type';
+    stateLabel.textContent = 'Voice input needs Chrome/Edge - type below instead';
+  }
+})();
+</script>
+</body>
+</html>
