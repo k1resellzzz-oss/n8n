@@ -22,6 +22,7 @@ Usage:
   jarvis forget "<relPath>" "<reason>"   Archive a note (never hard-deletes)
   jarvis audit                    Run a vault health audit
   jarvis chat                     Start an interactive Claude-powered JARVIS chat
+  jarvis serve [port]             Start the talk-to-JARVIS web page (mic in, voice out; default port 4317)
 
 Vault location: $JARVIS_VAULT_PATH (currently: ${getVaultPath()})`);
 }
@@ -96,6 +97,12 @@ async function main(): Promise<void> {
     case "chat": {
       const { runChat } = await import("./agent/chat.js");
       await runChat();
+      break;
+    }
+    case "serve": {
+      const { startServer } = await import("./server.js");
+      const port = rest[0] ? Number(rest[0]) : undefined;
+      await startServer(port);
       break;
     }
     default:

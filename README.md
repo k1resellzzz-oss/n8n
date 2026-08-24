@@ -35,6 +35,21 @@ kept connected through `[[wikilinks]]`.
   player on Windows). Entirely best-effort — a TTS/network/playback failure
   is logged and swallowed, never breaks the chat turn.
 
+- **`jarvis serve`** (`src/server.ts` + `src/web/talk.html`) — an actual
+  talk-to-JARVIS page: a local HTTP server on `localhost:4317` serving a mic
+  button. Speech-to-text runs in the browser (Web Speech API, Chrome/Edge),
+  the transcript is sent to the server which runs the same Claude agent as
+  `jarvis chat` with your `ANTHROPIC_API_KEY` (kept server-side, never sent
+  to the browser), and the reply is spoken back via ElevenLabs
+  (`/api/speak`) or, if that's not configured, the browser's own
+  `speechSynthesis` — so voice replies work even with no ElevenLabs key.
+  A text input is always available as a fallback/for browsers without
+  speech recognition. This is *not* a published Claude Artifact — an
+  Artifact page can't hold an API key or call Claude directly (no such
+  capability is granted to this account, and its CSP blocks arbitrary
+  outbound requests anyway), so a real two-way voice conversation has to
+  run as a local server you control.
+
 ## Setup
 
 ```bash
@@ -79,6 +94,7 @@ jarvis related "AI projects"
 jarvis forget "01 - Me/Preferences/Old thing.md" "no longer relevant"
 jarvis audit                         # duplicates, broken links, orphans, missing metadata...
 jarvis chat                          # interactive Claude-powered JARVIS (needs ANTHROPIC_API_KEY)
+jarvis serve [port]                  # talk to JARVIS by voice in the browser (default port 4317)
 ```
 
 `jarvis remember` / `recall` / `search` use the deterministic, offline

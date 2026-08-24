@@ -8,9 +8,10 @@
     "jarvis": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc -p .",
+    "build": "tsc -p . && mkdir -p dist/web && cp src/web/*.html dist/web/",
     "dev": "tsx src/cli.ts",
     "chat": "tsx src/cli.ts chat",
+    "serve": "tsx src/cli.ts serve",
     "init": "tsx src/cli.ts init",
     "audit": "tsx src/cli.ts audit",
     "dashboard:data": "tsx scripts/generate-dashboard-data.ts vault",
