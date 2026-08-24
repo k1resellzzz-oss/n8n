@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+try {
+  process.loadEnvFile(); // loads ./.env if present; silently no-ops otherwise
+} catch {
+  // no .env file - fine, config falls back to already-set env vars
+}
 import { getVaultPath } from "./config.js";
 import { ensureVaultStructure } from "./vault/structure.js";
 import { ensureAboutMeProfile } from "./vault/profile.js";

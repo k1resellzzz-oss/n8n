@@ -7,6 +7,7 @@ import { buildSystemPrompt } from "./system-prompt.js";
 import { getModel, getUserName, getVaultPath } from "../config.js";
 import { ensureVaultStructure } from "../vault/structure.js";
 import { ensureAboutMeProfile } from "../vault/profile.js";
+import { speak, voiceEnabled } from "./voice.js";
 
 export async function runChat(): Promise<void> {
   if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
@@ -31,6 +32,7 @@ export async function runChat(): Promise<void> {
   const rl = readline.createInterface({ input: stdin, output: stdout });
 
   console.log(`JARVIS is online. Vault: ${vaultPath}`);
+  console.log(voiceEnabled() ? "Voice replies: on (ElevenLabs)." : "Voice replies: off (set ELEVENLABS_API_KEY to enable).");
   console.log("Type a message, or /exit to quit.\n");
 
   try {
@@ -57,6 +59,7 @@ export async function runChat(): Promise<void> {
         .map((b) => b.text)
         .join("\n");
       console.log(`jarvis> ${text}\n`);
+      if (text.trim().length > 0) void speak(text); // fire-and-forget: never blocks the next prompt
     }
   } finally {
     rl.close();

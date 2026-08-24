@@ -23,4 +23,16 @@ export function getUserName(): string {
   return process.env.JARVIS_USER_NAME?.trim() || "the user";
 }
 
+/** ElevenLabs voice for spoken chat replies. Unset = voice disabled. */
+export function getElevenLabsApiKey(): string | undefined {
+  return process.env.ELEVENLABS_API_KEY?.trim() || undefined;
+}
+
+// Premade "Rachel" voice - a reasonable default that exists on every account.
+const DEFAULT_VOICE_ID = "21m00Tcm4TlvDq8ikWAM";
+
+export function getElevenLabsVoiceId(): string {
+  return process.env.ELEVENLABS_VOICE_ID?.trim() || DEFAULT_VOICE_ID;
+}
+
 export const HOME_DIR = os.homedir();

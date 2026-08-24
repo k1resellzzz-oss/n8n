@@ -28,6 +28,13 @@ kept connected through `[[wikilinks]]`.
   (writes `scripts/generate-dashboard-data.ts`'s output) and paste the JSON
   into the `#jarvis-data` `<script>` tag in `dashboard/index.html`.
 
+- **`src/agent/voice.ts`** — optional spoken replies. When
+  `ELEVENLABS_API_KEY` is set, `jarvis chat` synthesizes each reply via
+  ElevenLabs and plays it through whatever audio player is available
+  (`afplay` on macOS; `ffplay`/`mpg123`/`mpv`/`cvlc` on Linux; the default
+  player on Windows). Entirely best-effort — a TTS/network/playback failure
+  is logged and swallowed, never breaks the chat turn.
+
 ## Setup
 
 ```bash
@@ -35,13 +42,31 @@ npm install
 npm run build     # or use `npm run dev -- <command>` during development
 ```
 
+Copy `.env.example` to `.env` and fill in what you need — `jarvis` loads it
+automatically (`.env` is gitignored, so real keys never get committed):
+
+```bash
+cp .env.example .env
+```
+
 Point JARVIS at your real Obsidian vault:
 
 ```bash
-export JARVIS_VAULT_PATH=/path/to/your/Obsidian/Vault
+JARVIS_VAULT_PATH=/path/to/your/Obsidian/Vault
 ```
 
 If unset, it defaults to `./vault` (a starter vault is already seeded here).
+
+To make `jarvis chat` speak its replies out loud, add an ElevenLabs key:
+
+```bash
+ELEVENLABS_API_KEY=sk_...
+ELEVENLABS_VOICE_ID=...   # optional, defaults to the premade "Rachel" voice
+```
+
+Get a key at https://elevenlabs.io/app/settings/api-keys. **Never commit a
+real key** — `.env` is already gitignored; `.env.example` is the template
+that's checked in.
 
 ## CLI
 
